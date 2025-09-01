@@ -1,0 +1,32 @@
+CLAUDE.md
+test_swapi_fix.py
+explanation/
+
+# Coverage reports
+htmlcov/
+.coverage
+.pytest_cache/
+coverage.xml
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Environment files
+.env
+.venv
+env/
+venv/
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db

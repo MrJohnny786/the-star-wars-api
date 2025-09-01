@@ -1,0 +1,82 @@
+version: '3.8'
+
+services:
+  web:
+    image: star-wars:local
+    command: /start
+    volumes:
+      - .:/usr/src/app
+    ports:
+      - "8004:8000"
+    env_file:
+      - .env/.env.dev
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@web-db:5432/star_wars_db
+      - REDIS_URL=redis://web-broker:6379/0
+      - CELERY_BROKER_URL=redis://web-broker:6379/0
+      - CELERY_RESULT_BACKEND=redis://web-broker:6379/0
+    depends_on:
+      - web-db
+      - web-broker
+
+  web-db:
+    build:
+      context: ./compose/local/db
+      dockerfile: Dockerfile
+    expose:
+      - 5432
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=star_wars_db
+
+  web-broker:
+    build:
+      context: ./compose/local/broker
+      dockerfile: Dockerfile
+    ports:
+      - "6379:6379"
+
+  celery_worker:
+    image: star-wars:local
+    command: /start-celeryworker
+    volumes:
+      - .:/usr/src/app
+    env_file:
+      - .env/.env.dev
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@web-db:5432/star_wars_db
+      - REDIS_URL=redis://web-broker:6379/0
+      - CELERY_BROKER_URL=redis://web-broker:6379/0
+      - CELERY_RESULT_BACKEND=redis://web-broker:6379/0
+      - CELERY_BROKER_CONNECTION_MAX_RETRIES=10
+      - CELERY_BROKER_CONNECTION_RETRY=true
+      - CELERY_BROKER_CONNECTION_TIMEOUT=30
+      - CELERY_BROKER_HEARTBEAT=60
+    depends_on:
+      - web-broker
+      - web-db
+
+  celery_beat:
+    image: star-wars:local
+    command: /start-celerybeat
+    volumes:
+      - .:/usr/src/app
+      - ./beat_db:/beat_db
+    env_file:
+      - .env/.env.dev
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@web-db:5432/star_wars_db  
+      - REDIS_URL=redis://web-broker:6379/0
+      - CELERY_BROKER_URL=redis://web-broker:6379/0
+      - CELERY_RESULT_BACKEND=redis://web-broker:6379/0
+    depends_on:
+      - web-broker
+      - web-db
+
+volumes:
+  postgres-data:

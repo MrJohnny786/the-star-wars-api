@@ -1,0 +1,92 @@
+version: '3.8'
+
+services:
+  web:
+    command: /start
+    image: star-wars:prod
+    ports:
+      - "8050:8050"
+    env_file:
+      - .env/.env.prod
+
+  web-db:
+    build:
+      context: ./compose/local/db
+      dockerfile: Dockerfile
+    expose:
+      - 5432
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+
+  rabbitmq:
+    image: rabbitmq:3.8.21
+    env_file:
+      - .env/.env.prod
+    environment:
+      - RABBITMQ_VM_MEMORY_HIGH_WATERMARK=0.8
+      - RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=-rabbit heartbeat 60 -rabbit tcp_listen_options [{keepalive,true},{nodelay,true}]
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - ./rabbitmq_data:/var/lib/rabbitmq  # Persistent storage for RabbitMQ data
+    healthcheck:
+      test: ["CMD", "rabbitmqctl", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  redis:
+    image: redis:6-alpine
+    volumes:
+      - ./redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  celery_worker:
+    user: root
+    image: star-wars:prod
+    command: /start-celeryworker
+    env_file:
+      - .env/.env.prod
+    environment:
+      - CELERY_BROKER_CONNECTION_MAX_RETRIES=10
+      - CELERY_BROKER_CONNECTION_RETRY=true
+      - CELERY_BROKER_CONNECTION_TIMEOUT=30
+      - CELERY_BROKER_HEARTBEAT=60
+      - CELERY_VISIBILITY_TIMEOUT=43200
+      - CELERY_ACKS_LATE=true
+      - CELERY_TASK_REJECT_ON_WORKER_LOST=true
+      - CELERY_WORKER_PREFETCH_MULTIPLIER=1
+      - CELERY_WORKER_MAX_TASKS_PER_CHILD=1000
+      - CELERY_WORKER_CANCEL_LONG_RUNNING_TASKS_ON_CONNECTION_LOSS=true
+    healthcheck:
+      test: celery -A app.main.celery inspect ping
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  celery_beat:
+    image: star-wars:prod
+    command: /start-celerybeat
+    env_file:
+      - .env/.env.prod
+    depends_on:
+      - rabbitmq
+      - redis
+      - web-db
+    volumes:
+      - ./beat_db:/beat_db
+
+
+volumes:
+  postgres-data:
+  rabbitmq_data:  # Declare persistent volume for RabbitMQ data

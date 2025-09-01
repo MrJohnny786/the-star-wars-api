@@ -1,0 +1,14 @@
+#!/bin/bash
+
+set -o errexit
+set -o nounset
+
+celery -A app.main.celery worker \
+    --loglevel=info \
+    --concurrency=1 \
+    --prefetch-multiplier=1 \
+    -P gevent \
+    --without-gossip \
+    --without-mingle \
+    --heartbeat-interval=60 \
+    --max-tasks-per-child=1000
